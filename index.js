@@ -1,15 +1,14 @@
 /**
- * WhatsApp Business Management Bot - Baileys (@whiskeysockets/baileys)
+ * WhatsApp bot with QR login - Baileys (@whiskeysockets/baileys)
  *
- * First run  : a QR code appears in the terminal AND on the /qr web page ->
- *              scan it with WhatsApp app > Settings > Linked devices > Link a device
+ * First run  : a QR code appears in the terminal -> scan it with
+ *              WhatsApp app > Settings > Linked devices > Link a device
  * Session    : saved in ./session, so you only scan ONCE.
  *              (To log out: delete the ./session folder and restart.)
  *
  * Run        : npm install && npm start
- * Deploy     : Render (Web Service or Background Worker) / Railway / VPS
- *              (NOT Vercel - Baileys needs a persistent WebSocket connection,
- *              which serverless cannot do)
+ * Deploy     : Railway / Render / VPS (NOT Vercel - Baileys needs a
+ *              persistent WebSocket connection, which serverless cannot do)
  */
 
 import makeWASocket, {
@@ -26,6 +25,7 @@ import qrcode from "qrcode-terminal";
 import QRCode from "qrcode";
 
 import { generateReply } from "./lib/reply.js";
+import { learnPair, exportLearned, importLearned } from "./lib/ai.js";
 
 const AUTH_DIR = "./session";
 const PORT = process.env.PORT || 3000;
@@ -82,7 +82,7 @@ const server = http.createServer(async (req, res) => {
   res.writeHead(200, { "Content-Type": "text/html" });
   res.end(
     `<html><body style="font-family:sans-serif;background:#111;color:#4ade80;padding:2em">` +
-      `<h1>WhatsApp Business Bot is running</h1>` +
+      `<h1>WhatsApp bot is running</h1>` +
       (latestQR
         ? `<p>QR login pending - <a href="/qr" style="color:#facc15">click here to open the QR page</a></p>`
         : `<p>Logged in and waiting for messages.</p>`)
@@ -138,7 +138,7 @@ async function startBot() {
 
     if (connection === "open") {
       latestQR = null; // logged in - QR no longer needed
-      console.log("Connected! Business bot is running. Waiting for messages...");
+      console.log("Connected! Bot is running. Waiting for messages...");
     }
 
     if (connection === "close") {
@@ -173,6 +173,27 @@ async function startBot() {
     return ADMIN_NUMBERS.includes(digits);
   }
 
+  /* ---------- self-learning AI state ----------
+   * pendingQuestions: the customer's last unanswered question per chat.
+   * When the owner then replies in that same chat, the pair is saved
+   * as a lesson (see lib/ai.js) - this is how the bot trains itself
+   * from the owner's mobile, with no API key.
+   */
+  const pendingQuestions = new Map(); // jid -> { q: string, at: number }
+  const LEARN_WINDOW_MS = 15 * 60 * 1000; // owner reply counts up to 15 min later
+
+  // Message ids the BOT itself sent. They also arrive as "fromMe" events,
+  // but must never be treated as the owner's training replies.
+  const botSentIds = new Set();
+  function rememberBotSent(id) {
+    if (!id) return;
+    botSentIds.add(id);
+    if (botSentIds.size > 2000) {
+      const it = botSentIds.values();
+      for (let i = 0; i < 500; i++) botSentIds.delete(it.next().value);
+    }
+  }
+
   sock.ev.on("messages.upsert", async ({ messages, type }) => {
     if (type !== "notify") return;
 
@@ -181,28 +202,120 @@ async function startBot() {
         const jid = msg.key.remoteJid;
         if (!jid || jid === "status@broadcast") continue;
         const fromMe = !!msg.key.fromMe;
+        const isGroup = jid.endsWith("@g.us");
         const text =
           msg.message?.conversation ||
           msg.message?.extendedTextMessage?.text ||
           "";
-        if (!text.trim()) continue;
 
-        const isCommand = text.trim().startsWith("/");
-        // ignore the owner's own normal chats, but allow owner "/" commands
-        if (fromMe && !isCommand) continue;
+        /* ---- AI backup restore: owner sends learned.json as a document ---- */
+        const doc = msg.message?.documentMessage;
+        if (fromMe && doc?.fileName === "learned.json" && doc.data) {
+          try {
+            const json = Buffer.from(doc.data, "base64").toString("utf8");
+            const n = importLearned(json);
+            const sent = await sock.sendMessage(jid, {
+              text: `Restored ${n} learned replies from learned.json`,
+            });
+            rememberBotSent(sent?.key?.id);
+          } catch (err) {
+            await sock
+              .sendMessage(jid, { text: `Restore failed: ${err.message}` })
+              .catch(() => {});
+          }
+          continue;
+        }
+
+        if (!text.trim()) continue;
+        const trimmed = text.trim();
+        const isCommand = trimmed.startsWith("/");
+        const isBotSent = fromMe && botSentIds.has(msg.key.id);
+
+        /* ---------- OWNER messages (from the owner's mobile) ----------
+         * The owner's plain-text reply to a customer trains the AI:
+         *   customer question (quoted or last pending) -> owner's answer
+         * Never auto-replies to the owner. */
+        if (fromMe && !isBotSent && !isCommand) {
+          if (!isGroup) {
+            const quoted =
+              msg.message?.extendedTextMessage?.contextInfo?.quotedMessage?.conversation ||
+              msg.message?.extendedTextMessage?.contextInfo?.quotedMessage?.extendedTextMessage?.text ||
+              "";
+            const pending = pendingQuestions.get(jid);
+            const fresh = pending && Date.now() - pending.at < LEARN_WINDOW_MS;
+            const question = (quoted || "").trim() || (fresh ? pending.q : "");
+            if (question) {
+              if (learnPair(question, trimmed, "owner-chat")) {
+                console.log(
+                  `[ai] learned from owner: "${question.slice(0, 40)}" -> "${trimmed.slice(0, 40)}"`
+                );
+              }
+            }
+            pendingQuestions.delete(jid);
+          }
+          continue; // owner's own chats are never auto-replied
+        }
+        if (fromMe) {
+          // owner command; /aibackup needs the socket, handle it here
+          if (isAdminSender(jid, fromMe) && trimmed.startsWith("/aibackup")) {
+            const buf = Buffer.from(exportLearned(), "utf8");
+            const sent = await sock.sendMessage(jid, {
+              document: buf,
+              fileName: "learned.json",
+              mimetype: "application/json",
+            });
+            rememberBotSent(sent?.key?.id);
+            continue;
+          }
+          // other owner commands fall through to generateReply below
+        }
+
         // groups: answer only when ENABLE_GROUPS=true is set in the environment
-        if (!fromMe && jid.endsWith("@g.us") && process.env.ENABLE_GROUPS !== "true") continue;
+        if (!fromMe && isGroup && process.env.ENABLE_GROUPS !== "true") continue;
+
+        // remember the customer's question so the owner's next reply trains the AI
+        if (!isGroup) {
+          pendingQuestions.set(jid, { q: trimmed, at: Date.now() });
+          if (pendingQuestions.size > 500) {
+            const oldest = [...pendingQuestions.entries()].sort(
+              (a, b) => a[1].at - b[1].at
+            )[0];
+            if (oldest) pendingQuestions.delete(oldest[0]);
+          }
+        }
 
         const result = generateReply({
           from: jid,
-          text: text.trim(),
+          text: trimmed,
           isAdmin: isAdminSender(jid, fromMe),
           name: msg.pushName || "Customer",
         });
         if (!result || !result.reply) continue;
 
-        await sock.sendMessage(jid, { text: result.reply });
-        console.log(`Replied to ${jid}: "${text.trim().slice(0, 40)}"`);
+        const sent = await sock.sendMessage(jid, { text: result.reply });
+        rememberBotSent(sent?.key?.id);
+        console.log(`Replied to ${jid}: "${trimmed.slice(0, 40)}"`);
+
+        // optionally forward questions the bot could not answer to the owner
+        if (
+          result.unanswered &&
+          process.env.AI_NOTIFY_UNANSWERED === "true" &&
+          process.env.ADMIN_NUMBER
+        ) {
+          const adminJid =
+            process.env.ADMIN_NUMBER.replace(/\D/g, "") + "@s.whatsapp.net";
+          await sock
+            .sendMessage(adminJid, {
+              text:
+                `*Question the AI could not answer*\n` +
+                `Customer: ${msg.pushName || "unknown"} (${jid})\n` +
+                `Question: "${trimmed.slice(0, 200)}"\n\n` +
+                `Reply to them in their chat and the AI will learn it automatically.`,
+            })
+            .catch((err) =>
+              console.error("AI unanswered notify failed:", err.message)
+            );
+        }
 
         // notify the shop owner about new orders etc.
         if (result.notify && process.env.ADMIN_NUMBER) {
