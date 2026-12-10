@@ -1,20 +1,21 @@
 # WhatsApp Bot - Baileys QR Login
 
 WhatsApp bot built with [Baileys](https://github.com/WhiskeySockets/Baileys)
-(unofficial WhatsApp Web API). **Logs in by scanning a QR code in the terminal**,
+(unofficial WhatsApp Web API). **Logs in by scanning a QR code in the terminal/logs**,
 session is saved so you scan only once.
 
 > Note: this bot needs a persistent connection. It runs locally, on a VPS, or
-> on Railway/Render as a background worker. It will NOT work on Vercel
-> serverless (no long-lived WebSocket support there).
+> on Render/Railway. It will NOT work on Vercel serverless (no long-lived
+> WebSocket support there).
 
 ## Features
 
 - QR login, session persisted in `./session` (scan once, stays logged in)
-- Auto-reconnect on network drops (only a real logout stops it)
+- Auto-reconnect on network drops; session auto-reset if logged out
+- Status page on `$PORT` - keeps Render Web Service health checks happy
+- Global error handlers - unexpected errors are logged, process stays alive
 - Slash commands: `/help`, `/ping`, `/time`, `/joke`, `/about`
 - Keyword auto-replies (hi / hello / thanks / bye ...)
-- Fallback reply echoing the message
 - Groups handled only when `ENABLE_GROUPS=true` (avoids spamming group chats)
 
 ## Run locally (2 minutes)
@@ -35,19 +36,26 @@ To log out completely: stop the bot, delete the `session/` folder, restart.
 
 ## Deploy
 
+### Render (works as Web Service OR Background Worker)
+
+1. <https://dashboard.render.com> -> **New** -> **Web Service** (or Background Worker).
+2. Connect this GitHub repo. Build command `npm install`, start command `npm start`.
+3. Deploy. Open the **Logs** tab - a QR code prints within a minute.
+   Scan it with WhatsApp > Linked devices > Link a device.
+   The QR refreshes every ~60s until scanned; you only need to scan once ever.
+4. Web Service bonus: open the service URL in the browser - you get a
+   "WhatsApp bot is running" status page.
+5. Optional env vars: `ENABLE_GROUPS=true`, `LOG_LEVEL=silent`.
+
+Note: Render free-tier instances restart/rebuild occasionally. After a
+restart the saved `session/` folder is on a persistent disk only if you
+attach one - without a disk you must scan the QR again after restart.
+
 ### Railway
 
-1. Push this repo, then at <https://railway.app/new> choose **Deploy from GitHub repo**.
-2. Select this repo - Railway detects the `npm start` script automatically.
-3. (Optional) add env var `ENABLE_GROUPS=true` / `LOG_LEVEL=silent`.
-4. Open the service **Logs** tab - the QR code prints there. Scan it from your phone.
-   The QR refreshes every ~60s until scanned; you only need to scan once ever.
-
-### Render
-
-1. <https://dashboard.render.com> -> **New** -> **Background Worker**.
-2. Connect this GitHub repo, build command `npm install`, start command `npm start`.
-3. Scan the QR from the worker logs (Logs tab). Save env vars as on Railway.
+1. <https://railway.app/new> -> **Deploy from GitHub repo** -> select this repo.
+2. Open the service **Logs** tab - scan the QR from there.
+3. Optional env vars as above.
 
 ### VPS (any Linux box)
 
