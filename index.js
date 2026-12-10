@@ -286,7 +286,7 @@ async function startBot() {
           }
         }
 
-        const result = generateReply({
+        const result = await generateReply({
           from: jid,
           text: trimmed,
           isAdmin: isAdminSender(jid, fromMe),
