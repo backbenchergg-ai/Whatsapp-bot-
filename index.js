@@ -319,15 +319,9 @@ async function startBot() {
             );
         }
 
-        // notify the shop owner about new orders etc.
-        if (result.notify && process.env.ADMIN_NUMBER) {
-          const adminJid =
-            process.env.ADMIN_NUMBER.replace(/\D/g, "") + "@s.whatsapp.net";
-          await sock
-            .sendMessage(adminJid, { text: result.notify })
-            .catch((err) =>
-              console.error("Admin notify failed:", err.message)
-            );
+        // Send business events to the configured Send Person recipient.
+        if (result.notify) {
+          await notifyPerson(result.notifyEvent || "orders", result.notify);
         }
       } catch (err) {
         console.error("Failed to handle message:", err.message);
