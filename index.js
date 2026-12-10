@@ -87,7 +87,7 @@ const server = http.createServer(async (req, res) => {
       `<h1>WhatsApp bot is running</h1>` +
       (latestQR
         ? `<p>QR login pending - <a href="/qr" style="color:#facc15">click here to open the QR page</a></p>`
-        : `<p>Logged in and waiting for messages.</p>`)
+        : `<p>Logged in and waiting for messages.</p>`) + `<p><a href="/manage" style="color:#60a5fa">Open Manage Dashboard</a></p>`
   );
 });
 
