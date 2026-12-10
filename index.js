@@ -23,7 +23,7 @@ import fs from "node:fs";
 import pino from "pino";
 import qrcode from "qrcode-terminal";
 import QRCode from "qrcode";
-import { handleManageRequest } from "./lib/panel.js";
+import { handleManageRequest, setBotConnectionState } from "./lib/panel.js";
 
 import { generateReply } from "./lib/reply.js";
 import { learnPair, exportLearned, importLearned } from "./lib/ai.js";
@@ -123,6 +123,7 @@ async function startBot() {
 
     if (qr) {
       latestQR = qr;
+      setBotConnectionState("qr_required", true);
       console.log("\n=== SCAN THIS QR WITH WHATSAPP ===");
       console.log(`(Or open the /qr page in a browser for a crisp image)`);
       console.log("(WhatsApp app > Settings > Linked devices > Link a device)\n");
@@ -130,15 +131,18 @@ async function startBot() {
     }
 
     if (connection === "connecting") {
+      setBotConnectionState("connecting", !!latestQR);
       console.log("Connecting to WhatsApp...");
     }
 
     if (connection === "open") {
-      latestQR = null; // logged in - QR no longer needed
+      latestQR = null;
+      setBotConnectionState("connected", false); // logged in - QR no longer needed
       console.log("Connected! Bot is running. Waiting for messages...");
     }
 
     if (connection === "close") {
+      setBotConnectionState("disconnected", false);
       const statusCode = new Boom(lastDisconnect?.error)?.output?.statusCode;
       if (statusCode === DisconnectReason.loggedOut) {
         console.error(
