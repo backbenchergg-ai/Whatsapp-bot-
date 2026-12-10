@@ -1,8 +1,8 @@
 /**
  * WhatsApp bot with QR login - Baileys (@whiskeysockets/baileys)
  *
- * First run  : a QR code appears in the terminal/logs -> scan it with
- *              WhatsApp app > Settings > Linked devices > Link a device
+ * First run  : a QR code appears in the terminal AND on the /qr web page ->
+ *              scan it with WhatsApp app > Settings > Linked devices > Link a device
  * Session    : saved in ./session, so you only scan ONCE.
  *              (To log out: delete the ./session folder and restart.)
  *
@@ -23,11 +23,15 @@ import http from "node:http";
 import fs from "node:fs";
 import pino from "pino";
 import qrcode from "qrcode-terminal";
+import QRCode from "qrcode";
 
 import { generateReply } from "./lib/reply.js";
 
 const AUTH_DIR = "./session";
 const PORT = process.env.PORT || 3000;
+
+// Latest QR string from Baileys - served as a crisp image on the /qr page
+let latestQR = null;
 
 const logger = pino({ level: process.env.LOG_LEVEL || "silent" });
 
@@ -45,18 +49,49 @@ process.on("unhandledRejection", (err) =>
 /* ---------- keep-alive status server ----------
  * Render "Web Service" expects the app to listen on $PORT, otherwise it
  * reports "Application exited early" / port timeout and restarts forever.
- * This tiny server satisfies the health check AND gives you a status page.
- * It works on Background Workers too (PORT is just unused there).
+ *
+ *   /      -> status page (link to the QR page)
+ *   /qr    -> big, crisp QR image for scanning in the browser
+ *             (the terminal/log QR often looks broken on Render's log viewer)
  */
-http
-  .createServer((req, res) => {
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, "http://localhost");
+
+  if (url.pathname === "/qr") {
     res.writeHead(200, { "Content-Type": "text/html" });
-    res.end(
-      `<html><body style="font-family:sans-serif;background:#111;color:#4ade80;padding:2em">` +
-        `<h1>WhatsApp bot is running</h1><p>Scan the QR code from the service Logs page.</p></body></html>`
+    if (!latestQR) {
+      return res.end(
+        `<html><head><meta http-equiv="refresh" content="5"></head>` +
+          `<body style="font-family:sans-serif;background:#111;color:#eee;padding:2em">` +
+          `<h1>Waiting for QR code...</h1><p>Page refreshes every 5 seconds automatically.</p></body></html>`
+      );
+    }
+    const dataUrl = await QRCode.toDataURL(latestQR, { width: 512 });
+    return res.end(
+      `<html><head><meta http-equiv="refresh" content="30"></head>` +
+        `<body style="font-family:sans-serif;background:#111;color:#eee;text-align:center;padding:2em">` +
+        `<h1>Scan this QR with WhatsApp</h1>` +
+        `<p>WhatsApp app &gt; Settings &gt; Linked devices &gt; Link a device</p>` +
+        `<img src="${dataUrl}" alt="WhatsApp QR" style="background:#fff;padding:16px;border-radius:12px">` +
+        `<p style="color:#888">Page refreshes every 30s to show the newest QR.</p>` +
+        `</body></html>`
     );
-  })
-  .listen(PORT, () => console.log(`Status page listening on port ${PORT}`));
+  }
+
+  // default: status page
+  res.writeHead(200, { "Content-Type": "text/html" });
+  res.end(
+    `<html><body style="font-family:sans-serif;background:#111;color:#4ade80;padding:2em">` +
+      `<h1>WhatsApp bot is running</h1>` +
+      (latestQR
+        ? `<p>QR login pending - <a href="/qr" style="color:#facc15">click here to open the QR page</a></p>`
+        : `<p>Logged in and waiting for messages.</p>`)
+  );
+});
+
+server.listen(PORT, () =>
+  console.log(`Status page on port ${PORT} (QR page: http://localhost:${PORT}/qr)`)
+);
 
 async function startBot() {
   console.log("[bot] loading auth state...");
@@ -90,7 +125,9 @@ async function startBot() {
     const { connection, lastDisconnect, qr } = update;
 
     if (qr) {
+      latestQR = qr;
       console.log("\n=== SCAN THIS QR WITH WHATSAPP ===");
+      console.log(`(Or open the /qr page in a browser for a crisp image)`);
       console.log("(WhatsApp app > Settings > Linked devices > Link a device)\n");
       qrcode.generate(qr, { small: true });
     }
@@ -100,6 +137,7 @@ async function startBot() {
     }
 
     if (connection === "open") {
+      latestQR = null; // logged in - QR no longer needed
       console.log("Connected! Bot is running. Waiting for messages...");
     }
 
