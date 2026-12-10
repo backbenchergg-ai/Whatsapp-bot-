@@ -80,15 +80,10 @@ const server = http.createServer(async (req, res) => {
     );
   }
 
-  // default: status page
-  res.writeHead(200, { "Content-Type": "text/html" });
-  res.end(
-    `<html><body style="font-family:sans-serif;background:#111;color:#4ade80;padding:2em">` +
-      `<h1>WhatsApp bot is running</h1>` +
-      (latestQR
-        ? `<p>QR login pending - <a href="/qr" style="color:#facc15">click here to open the QR page</a></p>`
-        : `<p>Logged in and waiting for messages.</p>`) + `<p><a href="/manage" style="color:#60a5fa">Open Manage Dashboard</a></p>`
-  );
+  // default: premium software-style status page
+  res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+  res.end(`<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#080d19"><title>WA Control · Bot Status</title><style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:22px;background:radial-gradient(circle at 15% 10%,#164c5b 0,transparent 32%),radial-gradient(circle at 85% 80%,#243b76 0,transparent 30%),#080d19;color:#edf5ff;font:15px Inter,system-ui,Arial}.wrap{width:min(680px,100%);padding:clamp(24px,6vw,48px);border:1px solid #2b405c;border-radius:28px;background:linear-gradient(145deg,#17263bdf,#0c1525ed);box-shadow:0 35px 90px #0009;backdrop-filter:blur(20px);text-align:center;transform:perspective(1000px) rotateX(1deg)}.logo{margin:auto auto 18px;width:66px;height:66px;display:grid;place-items:center;border-radius:21px;background:linear-gradient(135deg,#39e6b0,#4ca9ff);color:#07131b;font-size:32px;box-shadow:0 12px 30px #39e6b044}h1{font-size:clamp(25px,5vw,36px);margin:0 0 9px}p{color:#9aacc5;line-height:1.7}.state{display:inline-flex;gap:9px;align-items:center;padding:9px 14px;border:1px solid #275e51;border-radius:30px;background:#12352e;color:#79efc5;font-size:12px;font-weight:800;margin:12px 0 18px}.dot{width:8px;height:8px;border-radius:50%;background:#39e6b0;box-shadow:0 0 12px #39e6b0}.actions{display:flex;gap:11px;justify-content:center;flex-wrap:wrap;margin-top:25px}a{padding:13px 18px;border-radius:12px;text-decoration:none;color:#edf5ff;border:1px solid #344a67;background:#1a2a40;font-weight:700;transition:.2s}a.primary{background:linear-gradient(135deg,#39e6b0,#4ca9ff);color:#06131a;border:0}a:hover{transform:translateY(-3px);box-shadow:0 12px 28px #0006}.foot{font-size:11px;margin-top:26px;color:#71839d}</style></head><body><main class="wrap"><div class="logo">◉</div><h1>WA Control Center</h1><p>Your WhatsApp automation system, connected to your business.</p><div class="state"><span class="dot"></span>${latestQR ? "LOGIN REQUIRED · QR READY" : "BOT SERVICE RUNNING"}</div><p>${latestQR ? "WhatsApp login is waiting. Open the QR page and scan it from Linked Devices." : "Your bot is online and waiting for incoming messages."}</p><div class="actions"><a class="primary" href="/manage">Open Manage Dashboard ↗</a><a href="/qr">WhatsApp QR Login</a></div><div class="foot">SECURE BOT STATUS · WA CONTROL</div></main></body></html>`);
 });
 
 server.listen(PORT, () =>
