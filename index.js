@@ -1,5 +1,5 @@
 /**
- * WhatsApp bot with QR login - Baileys (@whiskeysockets/baileys)
+ * WhatsApp Business Management Bot - Baileys (@whiskeysockets/baileys)
  *
  * First run  : a QR code appears in the terminal AND on the /qr web page ->
  *              scan it with WhatsApp app > Settings > Linked devices > Link a device
@@ -82,7 +82,7 @@ const server = http.createServer(async (req, res) => {
   res.writeHead(200, { "Content-Type": "text/html" });
   res.end(
     `<html><body style="font-family:sans-serif;background:#111;color:#4ade80;padding:2em">` +
-      `<h1>WhatsApp bot is running</h1>` +
+      `<h1>WhatsApp Business Bot is running</h1>` +
       (latestQR
         ? `<p>QR login pending - <a href="/qr" style="color:#facc15">click here to open the QR page</a></p>`
         : `<p>Logged in and waiting for messages.</p>`)
@@ -138,7 +138,7 @@ async function startBot() {
 
     if (connection === "open") {
       latestQR = null; // logged in - QR no longer needed
-      console.log("Connected! Bot is running. Waiting for messages...");
+      console.log("Connected! Business bot is running. Waiting for messages...");
     }
 
     if (connection === "close") {
@@ -160,30 +160,60 @@ async function startBot() {
 
   /* ---------- incoming messages ---------- */
 
+  // Owner = the WhatsApp account running the bot (fromMe "/..." commands)
+  // OR extra numbers in ADMIN_NUMBERS env var (comma separated).
+  const ADMIN_NUMBERS = (process.env.ADMIN_NUMBERS || "")
+    .split(",")
+    .map((s) => s.replace(/\D/g, ""))
+    .filter(Boolean);
+
+  function isAdminSender(jid, fromMe) {
+    if (fromMe) return true;
+    const digits = (jid || "").split("@")[0].replace(/\D/g, "");
+    return ADMIN_NUMBERS.includes(digits);
+  }
+
   sock.ev.on("messages.upsert", async ({ messages, type }) => {
     if (type !== "notify") return;
 
     for (const msg of messages) {
       try {
-        // skip our own messages and status broadcasts
-        if (msg.key.fromMe) continue;
         const jid = msg.key.remoteJid;
         if (!jid || jid === "status@broadcast") continue;
-        // groups: answer only when ENABLE_GROUPS=true is set in the environment
-        const isGroup = jid.endsWith("@g.us");
-        if (isGroup && process.env.ENABLE_GROUPS !== "true") continue;
-
+        const fromMe = !!msg.key.fromMe;
         const text =
           msg.message?.conversation ||
           msg.message?.extendedTextMessage?.text ||
           "";
         if (!text.trim()) continue;
 
-        const replyText = generateReply({ from: jid, text: text.trim() });
-        if (!replyText) continue;
+        const isCommand = text.trim().startsWith("/");
+        // ignore the owner's own normal chats, but allow owner "/" commands
+        if (fromMe && !isCommand) continue;
+        // groups: answer only when ENABLE_GROUPS=true is set in the environment
+        if (!fromMe && jid.endsWith("@g.us") && process.env.ENABLE_GROUPS !== "true") continue;
 
-        await sock.sendMessage(jid, { text: replyText });
+        const result = generateReply({
+          from: jid,
+          text: text.trim(),
+          isAdmin: isAdminSender(jid, fromMe),
+          name: msg.pushName || "Customer",
+        });
+        if (!result || !result.reply) continue;
+
+        await sock.sendMessage(jid, { text: result.reply });
         console.log(`Replied to ${jid}: "${text.trim().slice(0, 40)}"`);
+
+        // notify the shop owner about new orders etc.
+        if (result.notify && process.env.ADMIN_NUMBER) {
+          const adminJid =
+            process.env.ADMIN_NUMBER.replace(/\D/g, "") + "@s.whatsapp.net";
+          await sock
+            .sendMessage(adminJid, { text: result.notify })
+            .catch((err) =>
+              console.error("Admin notify failed:", err.message)
+            );
+        }
       } catch (err) {
         console.error("Failed to handle message:", err.message);
       }
