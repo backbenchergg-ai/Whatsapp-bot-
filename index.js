@@ -23,7 +23,7 @@ import fs from "node:fs";
 import pino from "pino";
 import qrcode from "qrcode-terminal";
 import QRCode from "qrcode";
-import { handleManageRequest, setBotConnectionState } from "./lib/panel.js";
+import { handleManageRequest, setBotConnectionState, setWhatsAppSender, notifyPerson } from "./lib/panel.js";
 
 import { generateReply } from "./lib/reply.js";
 import { learnPair, exportLearned, importLearned } from "./lib/ai.js";
@@ -114,6 +114,7 @@ async function startBot() {
     syncFullHistory: false,
   });
 
+  setWhatsAppSender((jid, text) => sock.sendMessage(jid, { text }));
   /* ---------- connection lifecycle ---------- */
 
   sock.ev.on("creds.update", saveCreds);
