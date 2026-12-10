@@ -144,6 +144,16 @@ node index.js        # scan QR
 #   npm i -g pm2 && pm2 start index.js --name whatsapp-bot
 ```
 
+## Web management dashboard
+
+After deployment, open `https://YOUR-SERVICE-URL/manage` (or click **Open Manage Dashboard** on the status page). Set a strong secret environment variable named `ADMIN_PANEL_TOKEN` in your host before opening the panel. Generate one with:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+Paste that value into your hosting provider's environment settings, save, and redeploy/restart. The dashboard token is requested in the browser and kept only for the current tab session. The panel supports product inventory, pending/completed orders, revenue totals, and AI learned-reply controls. Do not expose or share the token.
+
 ## Project structure
 
 ```
