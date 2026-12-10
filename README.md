@@ -1,16 +1,18 @@
-# WhatsApp Business Bot - Baileys QR Login
+# WhatsApp Bot - Baileys QR Login
 
-WhatsApp business management bot built with [Baileys](https://github.com/WhiskeySockets/Baileys)
-(unofficial WhatsApp Web API). **Logs in by scanning a QR code**, session is
-saved so you scan only once. Manage products, orders and revenue entirely
-from WhatsApp.
+WhatsApp bot built with [Baileys](https://github.com/WhiskeySockets/Baileys)
+(unofficial WhatsApp Web API). **Logs in by scanning a QR code in the terminal**,
+session is saved so you scan only once.
 
 > Note: this bot needs a persistent connection. It runs locally, on a VPS, or
-> on Railway/Render. It will NOT work on Vercel serverless (no long-lived
-> WebSocket support there).
+> on Railway/Render as a background worker. It will NOT work on Vercel
+> serverless (no long-lived WebSocket support there).
 
 ## Features
 
+- **Self-learning AI replies** - 100% free, no API key needed. The bot reads
+  your own WhatsApp replies to customers and learns which message gets which
+  answer, then auto-replies on its own next time
 - **WhatsApp Business Management System** - products, orders, revenue
 - QR login, session persisted in `./session` (scan once, stays logged in)
 - Auto-reconnect on network drops (only a real logout stops it)
@@ -18,6 +20,38 @@ from WhatsApp.
 - Status page on `$PORT` - keeps Render Web Service health checks happy
 - Global error handlers - unexpected errors are logged, process stays alive
 - Groups handled only when `ENABLE_GROUPS=true` (avoids spamming group chats)
+
+## Self-learning AI (no API key, free forever)
+
+The bot trains itself from your own chats - no OpenAI/Gemini key, everything
+runs on your own server:
+
+1. A customer asks something in WhatsApp (e.g. *"home delivery ache?"*).
+2. **You reply to that customer from your own mobile, like you normally do.**
+   The bot reads your reply and saves the pair
+   `question -> your answer` into `data/learned.json`.
+3. The next time anyone asks a similar question, the bot answers
+   automatically with your answer.
+
+You can also teach it manually, remove a wrong lesson, and back it up:
+
+| Command | What it does |
+|---|---|
+| `/learn <question> \| <answer>` | Teach a pair manually |
+| `/forget <question>` | Remove a learned pair |
+| `/learned` | List everything the AI has learned |
+| `/aion` / `/aioff` | Toggle AI auto-replies (learning keeps running) |
+| `/aibackup` | Bot sends `learned.json` as a document (backup) |
+
+To restore a backup: send the `learned.json` file to any chat from your
+WhatsApp - the bot imports it automatically.
+
+Optional env var: `AI_NOTIFY_UNANSWERED=true` - when the bot does not know an
+answer, it forwards the customer's question to `ADMIN_NUMBER` so you can
+reply to the customer, and the AI learns from your reply.
+
+Matching is keyword-based (English + Banglish), stopwords are removed, so
+*"honey er dam koto?"* still matches a lesson saved as *"price koto honey er?"*.
 
 ## Business Management (shop owner + customers)
 
@@ -68,9 +102,9 @@ npm start
 A QR code appears in the terminal. Open **WhatsApp app > Settings >
 Linked devices > Link a device** and scan it. Then:
 
-- `hi` -> shop welcome + how to order
-- `/catalog` -> product list
+- `hi` -> auto-reply
 - `/help` -> command list
+- `/ping` -> `pong!`
 
 To log out completely: stop the bot, delete the `session/` folder, restart.
 
@@ -87,9 +121,17 @@ To log out completely: stop the bot, delete the `session/` folder, restart.
 
 ### Railway
 
-1. <https://railway.app/new> -> **Deploy from GitHub repo** -> select this repo.
-2. Open the service **Logs** tab - scan the QR from there (or use the /qr page if deployed as Web Service).
-3. Optional env vars as above.
+1. Push this repo, then at <https://railway.app/new> choose **Deploy from GitHub repo**.
+2. Select this repo - Railway detects the `npm start` script automatically.
+3. (Optional) add env var `ENABLE_GROUPS=true` / `LOG_LEVEL=silent`.
+4. Open the service **Logs** tab - the QR code prints there. Scan it from your phone.
+   The QR refreshes every ~60s until scanned; you only need to scan once ever.
+
+### Render
+
+1. <https://dashboard.render.com> -> **New** -> **Background Worker**.
+2. Connect this GitHub repo, build command `npm install`, start command `npm start`.
+3. Scan the QR from the worker logs (Logs tab). Save env vars as on Railway.
 
 ### VPS (any Linux box)
 
@@ -105,19 +147,29 @@ node index.js        # scan QR
 ## Project structure
 
 ```
-index.js           # Baileys socket, QR login, reconnect logic, admin checks
-lib/business.js    # products, orders, revenue - the business engine
-lib/commands.js    # general commands (/help, /ping, ...)
-lib/reply.js       # reply router: business -> general -> keywords -> fallback
+index.js          # Baileys socket, QR login, reconnect logic, message routing + AI training
+lib/ai.js         # self-learning AI engine (learned.json store + matching)
+lib/commands.js   # slash-command registry (incl. /learn /forget /learned) - add your own here
+lib/business.js   # products / orders / revenue (data.json)
+lib/reply.js      # reply engine: commands -> AI -> keywords -> fallback
 package.json
-data.json          # (auto-created) products + orders storage
-session/           # (auto-created) login credentials - never commit or share this
+data/             # (auto-created) learned.json - AI training data
+data.json         # (auto-created) products + orders
+session/          # (auto-created) login credentials - never commit or share this
 ```
 
 ## Adding your own command
 
-Open `lib/business.js` and add a case to `runBusinessCommand`, or add an
-entry to `commands` in `lib/commands.js` for a general command.
+Open `lib/commands.js` and add an entry:
+
+```js
+weather: {
+  description: "Show weather",
+  run: () => "Sunny, 30C",
+},
+```
+
+It instantly becomes available as `/weather`.
 
 ## Warnings
 

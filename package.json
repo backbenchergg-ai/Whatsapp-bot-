@@ -1,7 +1,7 @@
 {
   "name": "whatsapp-baileys-bot",
   "version": "2.1.0",
-  "description": "WhatsApp bot with QR login via Baileys - auto-reply + commands, session persistence, auto-reconnect, web QR page",
+  "description": "WhatsApp bot with QR login via Baileys - self-learning AI auto-reply, business commands, session persistence, auto-reconnect",
   "main": "index.js",
   "type": "module",
   "engines": {
