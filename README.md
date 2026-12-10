@@ -146,13 +146,7 @@ node index.js        # scan QR
 
 ## Web management dashboard
 
-Open `https://YOUR-SERVICE-URL/manage` after deployment. Set a strong secret environment variable named `ADMIN_PANEL_TOKEN` in Render/Railway before using the dashboard. Generate a token locally:
-
-```bash
-node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
-```
-
-Paste the generated value into the host's environment settings, save, and redeploy/restart. The dashboard asks for this token and keeps it only in the current browser tab session. Never publish or share it.
+Open `https://YOUR-SERVICE-URL/manage` after deployment. The default dashboard password is `@bbarmy01`. For better security, set the environment variable `ADMIN_PANEL_PASSWORD` in Render/Railway to a strong private password, then redeploy/restart. The dashboard creates a temporary login session in memory; it no longer needs `ADMIN_PANEL_TOKEN`.
 
 Dashboard features:
 - Live WhatsApp connection state (connecting, connected, disconnected, QR required), refreshed every 10 seconds
@@ -162,6 +156,8 @@ Dashboard features:
 - Total revenue, today's completed revenue, pending orders, and completed order count
 - AI auto-reply ON/OFF, manual question-answer training, learned reply list/removal, and JSON backup download
 - Seven visual themes: Midnight 3D, Light Glass, Ocean Blue, Cyber Purple, Emerald, Rose Gold, and Amber Glow
+- Send Person recipient with automatic WhatsApp notifications for orders, order status, products, and bot connection changes
+- WhatsApp session backup download and restore from a `.tar.gz` file; before restoring, the existing session is saved under `session-backups/`
 
 The dashboard reads the same `data.json` product/order store and `data/learned.json` AI store used by the WhatsApp bot. On ephemeral hosting, attach persistent storage (Render Disk / Railway Volume) or back up the AI knowledge file regularly.
 
@@ -177,6 +173,7 @@ package.json
 data/             # (auto-created) learned.json - AI training data
 data.json         # (auto-created) products + orders
 session/          # (auto-created) login credentials - never commit or share this
+session-backups/  # (auto-created) pre-restore session safety copies
 ```
 
 ## Adding your own command
