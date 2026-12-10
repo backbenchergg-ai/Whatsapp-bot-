@@ -23,6 +23,7 @@ import fs from "node:fs";
 import pino from "pino";
 import qrcode from "qrcode-terminal";
 import QRCode from "qrcode";
+import { handleManageRequest } from "./lib/panel.js";
 
 import { generateReply } from "./lib/reply.js";
 import { learnPair, exportLearned, importLearned } from "./lib/ai.js";
@@ -55,6 +56,7 @@ process.on("unhandledRejection", (err) =>
  *             (the terminal/log QR often looks broken on Render's log viewer)
  */
 const server = http.createServer(async (req, res) => {
+  if (await handleManageRequest(req, res)) return;
   const url = new URL(req.url, "http://localhost");
 
   if (url.pathname === "/qr") {
