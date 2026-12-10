@@ -131,7 +131,7 @@ async function startBot() {
     }
 
     if (connection === "connecting") {
-      setBotConnectionState("connecting", !!latestQR);
+      setBotConnectionState(latestQR ? "qr_required" : "connecting", !!latestQR);
       console.log("Connecting to WhatsApp...");
     }
 
