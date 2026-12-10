@@ -146,13 +146,24 @@ node index.js        # scan QR
 
 ## Web management dashboard
 
-After deployment, open `https://YOUR-SERVICE-URL/manage` (or click **Open Manage Dashboard** on the status page). Set a strong secret environment variable named `ADMIN_PANEL_TOKEN` in your host before opening the panel. Generate one with:
+Open `https://YOUR-SERVICE-URL/manage` after deployment. Set a strong secret environment variable named `ADMIN_PANEL_TOKEN` in Render/Railway before using the dashboard. Generate a token locally:
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
-Paste that value into your hosting provider's environment settings, save, and redeploy/restart. The dashboard token is requested in the browser and kept only for the current tab session. The panel supports product inventory, pending/completed orders, revenue totals, and AI learned-reply controls. Do not expose or share the token.
+Paste the generated value into the host's environment settings, save, and redeploy/restart. The dashboard asks for this token and keeps it only in the current browser tab session. Never publish or share it.
+
+Dashboard features:
+- Live WhatsApp connection state (connecting, connected, disconnected, QR required), refreshed every 10 seconds
+- QR login and bot status page shortcuts
+- Product create, edit, and delete with stock and price management
+- Customer order list, order search, complete/cancel actions, and stock restoration on cancellation
+- Total revenue, today's completed revenue, pending orders, and completed order count
+- AI auto-reply ON/OFF, manual question-answer training, learned reply list/removal, and JSON backup download
+- Seven visual themes: Midnight 3D, Light Glass, Ocean Blue, Cyber Purple, Emerald, Rose Gold, and Amber Glow
+
+The dashboard reads the same `data.json` product/order store and `data/learned.json` AI store used by the WhatsApp bot. On ephemeral hosting, attach persistent storage (Render Disk / Railway Volume) or back up the AI knowledge file regularly.
 
 ## Project structure
 
