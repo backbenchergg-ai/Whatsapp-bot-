@@ -131,6 +131,7 @@ a:first-child{background:linear-gradient(135deg,#25d366,#9af0c1);color:#062719;b
     return res.end(page(`<div class="pill"><span class="dot"></span>LOGIN REQUIRED · QR READY</div><h1>Connect WhatsApp</h1><p class="sub">Scan this code using the WhatsApp account you want to connect.</p><div class="qr"><img src="${dataUrl}" alt="WhatsApp QR code"></div><div class="steps"><b>How to scan</b><br>1. Open WhatsApp on your phone.<br>2. Go to <b>Settings → Linked devices</b>.<br>3. Tap <b>Link a device</b> and scan this QR.</div>`, 30));
   }
   // default: premium 3D software-style status page
+  res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
   res.end(`<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#04060d"><title>WA Control · Bot Status</title><style>
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:22px;background:#04060d;color:#edf5ff;font:15px Inter,system-ui,Arial;overflow-x:hidden}
 body:before{content:"";position:fixed;inset:-25%;z-index:-2;pointer-events:none;filter:blur(30px);background:radial-gradient(36% 40% at 16% 10%,rgba(57,230,176,.2),transparent 62%),radial-gradient(40% 44% at 84% 24%,rgba(76,169,255,.16),transparent 62%),radial-gradient(46% 46% at 52% 104%,rgba(146,102,255,.14),transparent 62%);animation:aurora 18s ease-in-out infinite alternate}
