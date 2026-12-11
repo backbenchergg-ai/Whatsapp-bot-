@@ -19,6 +19,7 @@ import makeWASocket, {
 } from "@whiskeysockets/baileys";
 import { Boom } from "@hapi/boom";
 import http from "node:http";
+import { timingSafeEqual } from "node:crypto";
 import fs from "node:fs";
 import pino from "pino";
 import qrcode from "qrcode-terminal";
@@ -70,7 +71,7 @@ const server = http.createServer(async (req, res) => {
     const suppliedPassword = String(input.password || "");
     const suppliedBuffer = Buffer.from(suppliedPassword);
     const expectedBuffer = Buffer.from(expectedPassword);
-    if (suppliedBuffer.length !== expectedBuffer.length || !require("node:crypto").timingSafeEqual(suppliedBuffer, expectedBuffer)) { res.writeHead(401, { "Content-Type": "application/json" }); return res.end(JSON.stringify({ error: "Wrong admin password." })); }
+    if (suppliedBuffer.length !== expectedBuffer.length || !timingSafeEqual(suppliedBuffer, expectedBuffer)) { res.writeHead(401, { "Content-Type": "application/json" }); return res.end(JSON.stringify({ error: "Wrong admin password." })); }
     const phone = String(input.phone || "").replace(/\D/g, "");
     if (phone.length < 10 || phone.length > 15) { res.writeHead(400, { "Content-Type": "application/json" }); return res.end(JSON.stringify({ error: "Enter the phone number with country code, digits only." })); }
     if (!activeSocket || activeSocket.ws?.readyState !== 1) { res.writeHead(503, { "Content-Type": "application/json" }); return res.end(JSON.stringify({ error: "WhatsApp connection is not ready yet. Wait a few seconds and retry." })); }
