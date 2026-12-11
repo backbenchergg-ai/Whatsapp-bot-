@@ -46,6 +46,8 @@ You can also teach it manually, remove a wrong lesson, and back it up:
 To restore a backup: send the `learned.json` file to any chat from your
 WhatsApp - the bot imports it automatically.
 
+For more reliable conversational AI, set `POLLINATIONS_API_KEY` in your host environment (get a key from https://enter.pollinations.ai). The bot then uses the current `https://gen.pollinations.ai/v1/chat/completions` API with `AI_MODEL` defaulting to `openai/gpt-5.4-nano`. Without a key, it attempts the legacy public text endpoints, which are best-effort and may be rate-limited or unavailable. You can override the model with `AI_MODEL` (up to four comma-separated compatible models).
+
 Optional env var: `AI_NOTIFY_UNANSWERED=true` - when the bot does not know an
 answer, it forwards the customer's question to `ADMIN_NUMBER` so you can
 reply to the customer, and the AI learns from your reply.
