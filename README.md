@@ -46,7 +46,7 @@ You can also teach it manually, remove a wrong lesson, and back it up:
 To restore a backup: send the `learned.json` file to any chat from your
 WhatsApp - the bot imports it automatically.
 
-For more reliable conversational AI, set `POLLINATIONS_API_KEY` in your host environment (get a key from https://enter.pollinations.ai). The bot then uses the current `https://gen.pollinations.ai/v1/chat/completions` API with `AI_MODEL` defaulting to `openai/gpt-5.4-nano`. Without a key, it attempts the legacy public text endpoints, which are best-effort and may be rate-limited or unavailable. You can override the model with `AI_MODEL` (up to four comma-separated compatible models).
+For conversational AI, set `GEMINI_API_KEY` in your host environment (create/manage keys in https://aistudio.google.com/apikey). Gemini is the preferred provider and defaults to `gemini-2.5-flash`; override with `GEMINI_MODEL` if needed. If Gemini is not configured or fails, the bot falls back to Pollinations: set `POLLINATIONS_API_KEY` to use its current API (`AI_MODEL`, default `openai/gpt-5.4-nano`), otherwise it tries legacy public text endpoints on a best-effort basis. Keep API keys private and store them only as hosting environment variables.
 
 Optional env var: `AI_NOTIFY_UNANSWERED=true` - when the bot does not know an
 answer, it forwards the customer's question to `ADMIN_NUMBER` so you can
