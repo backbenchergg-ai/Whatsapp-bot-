@@ -161,6 +161,15 @@ Dashboard features:
 
 The dashboard reads the same `data.json` product/order store and `data/learned.json` AI store used by the WhatsApp bot. On ephemeral hosting, attach persistent storage (Render Disk / Railway Volume) or back up the AI knowledge file regularly.
 
+### Fingerprint / passkey login
+
+1. Log in to `/manage` once with `ADMIN_PANEL_PASSWORD`.
+2. Open **Session Backup** and choose **Enable fingerprint login**.
+3. Confirm with the phone's fingerprint, face unlock, or device screen lock. The dashboard uses WebAuthn passkeys; it does not store fingerprint images.
+4. At the next login prompt, tap **Cancel** to start passkey authentication.
+
+Passkeys require HTTPS (Render's service URL is HTTPS). Keep `admin-passkeys.json` and the WhatsApp `session/` directory on persistent storage. On Render Free, local files can be lost when the service is replaced/redeployed, so session restore and passkey enrollment may need to be repeated. Session backup files contain WhatsApp credentials and must be kept private.
+
 ## Project structure
 
 ```
