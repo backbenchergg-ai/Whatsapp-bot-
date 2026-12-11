@@ -300,6 +300,12 @@ async function startBot() {
           isAdmin: isAdminSender(jid, fromMe),
           name: msg.pushName || "Customer",
         });
+        // Re-check after AI generation in case the admin opened this chat meanwhile.
+        if (!fromMe && !isGroup && isChatFocused(jid)) {
+          recordAIEvent(jid, trimmed, "", "paused");
+          console.log(`[ai] reply suppressed for ${jid}; admin opened the chat`);
+          continue;
+        }
         if (!result || !result.reply) { if (!fromMe && !isGroup) recordAIEvent(jid, trimmed, "", "no_reply"); continue; }
 
         if (!fromMe && !isGroup) recordAIEvent(jid, trimmed, result.reply, result.unanswered ? "fallback" : "replied");
