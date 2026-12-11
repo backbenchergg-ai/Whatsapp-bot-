@@ -23,7 +23,7 @@ import fs from "node:fs";
 import pino from "pino";
 import qrcode from "qrcode-terminal";
 import QRCode from "qrcode";
-import { handleManageRequest, setBotConnectionState, setWhatsAppSender, notifyPerson } from "./lib/panel.js";
+import { handleManageRequest, setBotConnectionState, setWhatsAppSender, notifyPerson, recordChatMessage } from "./lib/panel.js";
 
 import { generateReply } from "./lib/reply.js";
 import { learnPair, exportLearned, importLearned } from "./lib/ai.js";
@@ -230,6 +230,7 @@ async function startBot() {
 
         if (!text.trim()) continue;
         const trimmed = text.trim();
+        if (!fromMe && !isGroup) recordChatMessage(jid, trimmed, "in", msg.pushName || jid.split("@")[0]);
         const isCommand = trimmed.startsWith("/");
         const isBotSent = fromMe && botSentIds.has(msg.key.id);
 
@@ -295,6 +296,7 @@ async function startBot() {
         if (!result || !result.reply) continue;
 
         const sent = await sock.sendMessage(jid, { text: result.reply });
+        if (!isGroup) recordChatMessage(jid, result.reply, "out", msg.pushName || jid.split("@")[0]);
         rememberBotSent(sent?.key?.id);
         console.log(`Replied to ${jid}: "${trimmed.slice(0, 40)}"`);
 
