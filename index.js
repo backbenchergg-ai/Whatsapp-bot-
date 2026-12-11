@@ -27,6 +27,7 @@ import QRCode from "qrcode";
 import { handleManageRequest, setBotConnectionState, setWhatsAppSender, notifyPerson, recordChatMessage, recordAIEvent, isChatFocused, getChatSettings } from "./lib/panel.js";
 
 import { generateReply } from "./lib/reply.js";
+import { matchAutomationReply } from "./lib/auto-responder.js";
 import { learnPair, exportLearned, importLearned } from "./lib/ai.js";
 
 const AUTH_DIR = "./session";
@@ -376,6 +377,19 @@ async function startBot() {
           recordAIEvent(jid, trimmed, "", "paused");
           console.log(`[ai] paused for ${jid}; admin has this chat open`);
           continue;
+        }
+
+        // Run approved keyword auto-replies before the conversational AI.
+        if (!fromMe && !isGroup) {
+          const rule = matchAutomationReply(jid, trimmed);
+          if (rule && rule.reply) {
+            if (rule.delay) await new Promise(resolve => setTimeout(resolve, rule.delay * 1000));
+            const sent = await sock.sendMessage(jid, { text: rule.reply });
+            rememberBotSent(sent?.key?.id);
+            recordChatMessage(jid, rule.reply, "out", jid.split("@")[0]);
+            recordAIEvent(jid, trimmed, rule.reply, "rule:" + rule.rule);
+            continue;
+          }
         }
 
         // remember the customer's question so the owner's next reply trains the AI
