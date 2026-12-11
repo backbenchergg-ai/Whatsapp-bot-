@@ -14,6 +14,7 @@ session is saved so you scan only once.
   your own WhatsApp replies to customers and learns which message gets which
   answer, then auto-replies on its own next time
 - **WhatsApp Business Management System** - products, orders, revenue
+- **UPI payment gateway** - QR payments, reference verification, email alerts
 - QR login, session persisted in `./session` (scan once, stays logged in)
 - Auto-reconnect on network drops (only a real logout stops it)
 - Crisp QR image at `/qr` web page (terminal/log QR often renders broken)
@@ -63,6 +64,8 @@ Customer commands (anyone can use):
 |---|---|
 | `/catalog` | Product list with prices |
 | `/order <product> <qty>` | Place an order (stock auto-deducted) |
+| `/pay <order no>` | Get a UPI QR code to pay for an order |
+| `/paid <order no> <UPI ref>` | Submit your UPI transaction ID |
 | `/mystatus` | Track your own orders |
 
 Owner commands (only you - see "Who is the owner?" below):
@@ -73,10 +76,47 @@ Owner commands (only you - see "Who is the owner?" below):
 | `/delproduct <name>` | Remove a product |
 | `/products` | Owner view: prices + stock levels |
 | `/orders [pending\|completed]` | List orders |
+| `/verify <order no>` | Verify a UPI payment -> order marked completed |
+| `/reject <order no>` | Refuse a payment claim -> customer asked to retry |
+| `/payments` | Recent UPI payment requests |
+| `/paylink <amount> [note]` | Instant UPI payment link + QR for any amount |
 | `/done <order no>` | Mark order completed (counts in revenue) |
 | `/cancel <order no>` | Cancel pending order, stock restored |
 | `/revenue` | Today's + total revenue, order counts |
 | `/admin` | Show this command list |
+
+## UPI Payment Gateway
+
+The bot includes a full UPI payment flow (no paid gateway API needed):
+
+1. Customer places an order with `/order`.
+2. Customer sends `/pay <order no>` (or just `/pay` for their latest
+   pending order) -> the bot replies with a **scannable UPI QR code
+   image** + a `upi://pay` deep link for GPay / PhonePe / Paytm etc.
+3. After paying, the customer sends `/paid <order no> <UTR>`.
+4. You get a WhatsApp notification (Send Person) and an email, then
+   confirm with `/verify <order no>` (order auto-completes, customer is
+   notified) or refuse with `/reject <order no>`.
+5. The dashboard has a **Payments** tab to verify/reject with one click.
+
+Configuration (Render > Environment):
+
+| Env var | Meaning | Default |
+|---|---|---|
+| `UPI_ID` | Payee UPI ID | `tanmay@fam` |
+| `UPI_NAME` | Payee display name | `Ma Manasha Saree Kuthir` |
+| `SMTP_USER` | Gmail address that sends payment emails | unset (email off) |
+| `SMTP_PASS` | Gmail **App Password** - never commit it! | unset |
+| `PAY_EMAIL_TO` | Email recipient for payment alerts | `SMTP_USER` |
+
+Email security note: the mailbox password lives ONLY in the Render
+environment variables. If you ever pasted an app password into a chat or
+a file, revoke it (Google Account > Security > App passwords) and create
+a new one.
+
+Note: UPI charges in **INR**. If your product prices are in Taka, the
+order total is sent as the UPI amount unchanged - adjust prices or edit
+`lib/payments.js` if you need a conversion.
 
 **Who is the owner?** The WhatsApp account that runs the bot: type any
 `/command` from that account (e.g. in "Message yourself") and the bot
@@ -119,7 +159,9 @@ To log out completely: stop the bot, delete the `session/` folder, restart.
 3. Open the service URL in a browser -> click the QR page link (or append `/qr`)
    and scan the big crisp QR with WhatsApp > Linked devices > Link a device.
 4. Optional env vars: `ADMIN_NUMBER` (new-order notifications),
-   `ADMIN_NUMBERS` (extra owners), `ENABLE_GROUPS=true`, `LOG_LEVEL=silent`.
+   `ADMIN_NUMBERS` (extra owners), `ENABLE_GROUPS=true`, `LOG_LEVEL=silent`,
+   `UPI_ID` / `UPI_NAME` (payment gateway), `SMTP_USER` / `SMTP_PASS`
+   (payment email alerts).
 
 ### Railway
 
@@ -155,6 +197,7 @@ Dashboard features:
 - QR login and bot status page shortcuts
 - Product create, edit, and delete with stock and price management
 - Customer order list, order search, complete/cancel actions, and stock restoration on cancellation
+- **UPI Payments tab** - verify or reject claimed payments with one click; verifying auto-completes the order
 - Total revenue, today's completed revenue, pending orders, and completed order count
 - AI auto-reply ON/OFF, manual question-answer training, learned reply list/removal, and JSON backup download
 - Seven visual themes: Midnight 3D, Light Glass, Ocean Blue, Cyber Purple, Emerald, Rose Gold, and Amber Glow
@@ -179,10 +222,13 @@ index.js          # Baileys socket, QR login, reconnect logic, message routing +
 lib/ai.js         # self-learning AI engine (learned.json store + matching)
 lib/commands.js   # slash-command registry (incl. /learn /forget /learned) - add your own here
 lib/business.js   # products / orders / revenue (data.json)
+lib/payments.js   # UPI payment gateway: QR codes, /pay /paid /verify /reject (payments.json)
+lib/mail.js       # optional payment email alerts (SMTP env vars)
 lib/reply.js      # reply engine: commands -> AI -> keywords -> fallback
 package.json
 data/             # (auto-created) learned.json - AI training data
 data.json         # (auto-created) products + orders
+payments.json     # (auto-created) UPI payment requests
 session/          # (auto-created) login credentials - never commit or share this
 session-backups/  # (auto-created) pre-restore session safety copies
 ```
@@ -206,3 +252,5 @@ It instantly becomes available as `/weather`.
   abuse. Use a secondary number, not your main one.
 - The `session/` folder contains your login credentials. Never push it to
   GitHub or share it - it is already listed in `.gitignore`.
+- Never put passwords or app passwords in the code or this repo - use
+  hosting environment variables only.
