@@ -240,6 +240,7 @@ async function startBot() {
          * Never auto-replies to the owner. */
         if (fromMe && !isBotSent && !isCommand) {
           if (!isGroup) {
+            recordChatMessage(jid, trimmed, "out", jid.split("@")[0]);
             const quoted =
               msg.message?.extendedTextMessage?.contextInfo?.quotedMessage?.conversation ||
               msg.message?.extendedTextMessage?.contextInfo?.quotedMessage?.extendedTextMessage?.text ||
