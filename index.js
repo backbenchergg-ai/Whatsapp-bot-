@@ -178,6 +178,12 @@ server.listen(PORT, () =>
   console.log(`Status page on port ${PORT} (QR page: http://localhost:${PORT}/qr)`)
 );
 
+// Never die on a transient listen error - Render would report
+// "Application exited early" and keep restarting the service.
+server.on("error", (err) => {
+  console.error("[server] error:", err.message);
+});
+
 async function startBot() {
   console.log("[bot] loading auth state...");
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
@@ -398,10 +404,20 @@ async function startBot() {
         if (!result || !result.reply) { if (!fromMe && !isGroup) recordAIEvent(jid, trimmed, "", "no_reply"); continue; }
 
         if (!fromMe && !isGroup) recordAIEvent(jid, trimmed, result.reply, result.unanswered ? "fallback" : "replied");
-        const sent = await sock.sendMessage(jid, { text: result.reply });
+        // Payment replies can carry a UPI QR image - send it as a photo with caption.
+        const sent = result.image
+          ? await sock.sendMessage(jid, { image: result.image, caption: result.reply })
+          : await sock.sendMessage(jid, { text: result.reply });
         if (!isGroup) recordChatMessage(jid, result.reply, "out", msg.pushName || jid.split("@")[0]);
         rememberBotSent(sent?.key?.id);
         console.log(`Replied to ${jid}: "${trimmed.slice(0, 40)}"`);
+
+        // Payment verification/rejection also informs the customer directly.
+        if (result.dm?.jid && result.dm.text) {
+          await sock
+            .sendMessage(result.dm.jid, { text: result.dm.text })
+            .catch((err) => console.error("Customer dm failed:", err.message));
+        }
 
         // optionally forward questions the bot could not answer to the owner
         if (
@@ -436,7 +452,14 @@ async function startBot() {
 }
 
 startBot().catch((err) => {
-  // Never delete a restored WhatsApp session because of an unrelated startup/network error.
-  console.error("[fatal startup error] Session files were preserved:", err);
-  process.exit(1);
+  // A transient startup error (disk hiccup, network) must NOT kill the
+  // process - Render would show "Application exited early". Keep the HTTP
+  // status page alive and retry the WhatsApp connection every 10 seconds.
+  console.error("[fatal startup error] Session files were preserved. Retrying in 10s:", err.message);
+  const retry = () =>
+    startBot().catch((e) => {
+      console.error("[startup retry failed] Trying again in 10s:", e.message);
+      setTimeout(retry, 10000);
+    });
+  setTimeout(retry, 10000);
 });
