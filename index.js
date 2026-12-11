@@ -24,7 +24,7 @@ import fs from "node:fs";
 import pino from "pino";
 import qrcode from "qrcode-terminal";
 import QRCode from "qrcode";
-import { handleManageRequest, setBotConnectionState, setWhatsAppSender, notifyPerson, recordChatMessage, recordAIEvent, isChatFocused } from "./lib/panel.js";
+import { handleManageRequest, setBotConnectionState, setWhatsAppSender, notifyPerson, recordChatMessage, recordAIEvent, isChatFocused, getChatSettings } from "./lib/panel.js";
 
 import { generateReply } from "./lib/reply.js";
 import { learnPair, exportLearned, importLearned } from "./lib/ai.js";
@@ -372,7 +372,7 @@ async function startBot() {
         // groups: answer only when ENABLE_GROUPS=true is set in the environment
         if (!fromMe && isGroup && process.env.ENABLE_GROUPS !== "true") continue;
 
-        if (!fromMe && !isGroup && isChatFocused(jid)) {
+        if (!fromMe && !isGroup && getChatSettings(jid).replyMode === "manual") {\n          recordAIEvent(jid, trimmed, "", "manual_only");\n          console.log(`[ai] manual-only mode for ${jid}; auto-reply skipped`);\n          continue;\n        }\n\n        if (!fromMe && !isGroup && isChatFocused(jid)) {
           recordAIEvent(jid, trimmed, "", "paused");
           console.log(`[ai] paused for ${jid}; admin has this chat open`);
           continue;
