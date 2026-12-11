@@ -60,26 +60,13 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
 
   if (url.pathname === "/qr") {
-    res.writeHead(200, { "Content-Type": "text/html" });
-    if (!latestQR) {
-      return res.end(
-        `<html><head><meta http-equiv="refresh" content="5"></head>` +
-          `<body style="font-family:sans-serif;background:#111;color:#eee;padding:2em">` +
-          `<h1>Waiting for QR code...</h1><p>Page refreshes every 5 seconds automatically.</p></body></html>`
-      );
-    }
-    const dataUrl = await QRCode.toDataURL(latestQR, { width: 512 });
-    return res.end(
-      `<html><head><meta http-equiv="refresh" content="30"></head>` +
-        `<body style="font-family:sans-serif;background:#111;color:#eee;text-align:center;padding:2em">` +
-        `<h1>Scan this QR with WhatsApp</h1>` +
-        `<p>WhatsApp app &gt; Settings &gt; Linked devices &gt; Link a device</p>` +
-        `<img src="${dataUrl}" alt="WhatsApp QR" style="background:#fff;padding:16px;border-radius:12px">` +
-        `<p style="color:#888">Page refreshes every 30s to show the newest QR.</p>` +
-        `</body></html>`
-    );
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+    const page = (inner, seconds) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#07111f"><meta http-equiv="refresh" content="${seconds}"><title>WA Control · QR Login</title><style>
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:18px;background:radial-gradient(circle at 15% 10%,#075e54,transparent 35%),radial-gradient(circle at 90% 90%,#24477c,transparent 35%),#07111f;color:#f4f8ff;font:15px system-ui,Arial}.card{width:min(510px,100%);padding:clamp(22px,5vw,36px);text-align:center;border:1px solid #ffffff25;border-radius:28px;background:linear-gradient(145deg,#192b40ee,#0c1728ee);box-shadow:0 28px 80px #0009;backdrop-filter:blur(16px)}.brand{color:#9fb4c9;font-size:12px;font-weight:800;letter-spacing:2px;margin-bottom:24px}.logo{display:inline-grid;place-items:center;width:46px;height:46px;margin-right:9px;border-radius:15px;background:linear-gradient(135deg,#25d366,#9af0c1);color:#062719;font-size:25px;vertical-align:middle}h1{font-size:clamp(26px,6vw,34px);margin:0 0 10px}.sub{color:#a9bbce;line-height:1.6}.pill{display:inline-block;margin:8px 0 18px;padding:8px 13px;border-radius:30px;background:#123b30;border:1px solid #286b53;color:#8df0b9;font-size:11px;font-weight:800;letter-spacing:1px}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#36df8b;margin-right:7px;box-shadow:0 0 12px #36df8b}.qr{display:inline-block;padding:12px;background:white;border-radius:20px;box-shadow:0 12px 36px #0008}.qr img{display:block;width:min(68vw,290px);height:auto}.steps{margin-top:20px;padding:16px;text-align:left;line-height:1.9;color:#c9d6e4;background:#ffffff09;border:1px solid #ffffff1c;border-radius:15px}.steps b{color:white}.links{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:20px}a{padding:11px 15px;border-radius:12px;text-decoration:none;color:#edf5ff;background:#20364e;border:1px solid #ffffff22;font-weight:700}a:first-child{background:linear-gradient(135deg,#25d366,#9af0c1);color:#062719;border:0}.foot{font-size:11px;color:#8196ad;margin-top:18px}</style></head><body><main class="card"><div class="brand"><span class="logo">◉</span> WA CONTROL CENTER</div>${inner}<div class="links"><a href="/">Bot Status</a><a href="/manage">Manage Dashboard ↗</a></div><div class="foot">QR refreshes automatically · Keep this page private</div></main></body></html>`;
+    if (!latestQR) return res.end(page(`<div class="pill"><span class="dot"></span>WAITING FOR QR</div><h1>Preparing secure login</h1><p class="sub">Your WhatsApp QR code will appear here automatically when the bot is ready.</p><div class="steps">1. Keep this page open.<br>2. Wait for the QR code to appear.<br>3. Scan it from WhatsApp → Linked devices → Link a device.</div>`, 5));
+    const dataUrl = await QRCode.toDataURL(latestQR, { width: 640, margin: 1, errorCorrectionLevel: "H" });
+    return res.end(page(`<div class="pill"><span class="dot"></span>LOGIN REQUIRED · QR READY</div><h1>Connect WhatsApp</h1><p class="sub">Scan this code using the WhatsApp account you want to connect.</p><div class="qr"><img src="${dataUrl}" alt="WhatsApp QR code"></div><div class="steps"><b>How to scan</b><br>1. Open WhatsApp on your phone.<br>2. Go to <b>Settings → Linked devices</b>.<br>3. Tap <b>Link a device</b> and scan this QR.</div>`, 30));
   }
-
   // default: premium software-style status page
   res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
   res.end(`<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#080d19"><title>WA Control · Bot Status</title><style>
