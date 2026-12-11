@@ -346,15 +346,8 @@ async function startBot() {
   });
 }
 
-startBot().catch(async (err) => {
-  console.error("[fatal startup error]", err);
-  // corrupted session file can crash useMultiFileAuthState - reset and retry
-  try {
-    fs.rmSync(AUTH_DIR, { recursive: true, force: true });
-    console.log("[bot] session folder reset, retrying...");
-    await startBot();
-  } catch (retryErr) {
-    console.error("[fatal] retry failed:", retryErr);
-    process.exit(1);
-  }
+startBot().catch((err) => {
+  // Never delete a restored WhatsApp session because of an unrelated startup/network error.
+  console.error("[fatal startup error] Session files were preserved:", err);
+  process.exit(1);
 });
