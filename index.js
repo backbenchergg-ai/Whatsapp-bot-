@@ -23,7 +23,7 @@ import fs from "node:fs";
 import pino from "pino";
 import qrcode from "qrcode-terminal";
 import QRCode from "qrcode";
-import { handleManageRequest, setBotConnectionState, setWhatsAppSender, notifyPerson, recordChatMessage } from "./lib/panel.js";
+import { handleManageRequest, setBotConnectionState, setWhatsAppSender, notifyPerson, recordChatMessage, recordAIEvent, isChatFocused } from "./lib/panel.js";
 
 import { generateReply } from "./lib/reply.js";
 import { learnPair, exportLearned, importLearned } from "./lib/ai.js";
@@ -277,6 +277,12 @@ async function startBot() {
         // groups: answer only when ENABLE_GROUPS=true is set in the environment
         if (!fromMe && isGroup && process.env.ENABLE_GROUPS !== "true") continue;
 
+        if (!fromMe && !isGroup && isChatFocused(jid)) {
+          recordAIEvent(jid, trimmed, "", "paused");
+          console.log(`[ai] paused for ${jid}; admin has this chat open`);
+          continue;
+        }
+
         // remember the customer's question so the owner's next reply trains the AI
         if (!isGroup) {
           pendingQuestions.set(jid, { q: trimmed, at: Date.now() });
@@ -294,8 +300,9 @@ async function startBot() {
           isAdmin: isAdminSender(jid, fromMe),
           name: msg.pushName || "Customer",
         });
-        if (!result || !result.reply) continue;
+        if (!result || !result.reply) { if (!fromMe && !isGroup) recordAIEvent(jid, trimmed, "", "no_reply"); continue; }
 
+        if (!fromMe && !isGroup) recordAIEvent(jid, trimmed, result.reply, result.unanswered ? "fallback" : "replied");
         const sent = await sock.sendMessage(jid, { text: result.reply });
         if (!isGroup) recordChatMessage(jid, result.reply, "out", msg.pushName || jid.split("@")[0]);
         rememberBotSent(sent?.key?.id);
